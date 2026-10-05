@@ -31,6 +31,7 @@
 (require 'subr-x)
 
 (defvar agent-shell--state)
+(defvar agent-shell--cwd)
 (defvar projectile-mode)
 
 (declare-function projectile-project-p "projectile")
@@ -76,8 +77,20 @@ the directory a new shell would start in: `agent-shell-cwd-function'
 if set, else the project root, else `default-directory'."
   (if (and (bound-and-true-p agent-shell--state)
            (eq (map-elt agent-shell--state :buffer) (current-buffer)))
-      (expand-file-name default-directory)
+      (expand-file-name (or agent-shell--cwd default-directory))
     (agent-shell--new-shell-cwd)))
+
+(defun agent-shell--start-cwd ()
+  "Return the directory a shell started now should run in.
+
+Within a shell, this is the buffer's current `default-directory',
+which callers can bind explicitly (e.g. `agent-shell-new-temp-shell'),
+rather than the recorded `agent-shell--cwd' that `agent-shell-cwd'
+reports.  Elsewhere, defer to `agent-shell-cwd'."
+  (if (and (bound-and-true-p agent-shell--state)
+           (eq (map-elt agent-shell--state :buffer) (current-buffer)))
+      (expand-file-name default-directory)
+    (agent-shell-cwd)))
 
 (defun agent-shell--new-shell-cwd ()
   "Return the directory a new shell would start in."
