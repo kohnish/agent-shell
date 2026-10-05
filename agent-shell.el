@@ -80,6 +80,7 @@
 (require 'agent-shell-elicitation)
 (require 'agent-shell-experimental)
 (require 'agent-shell-droid)
+(require 'agent-shell-devin)
 (require 'agent-shell-github)
 (require 'agent-shell-google)
 (require 'agent-shell-goose)
@@ -791,6 +792,7 @@ Each element can be:
                                               needs-authentication
                                               authenticate-request-maker
                                               default-model-id
+                                              default-thought-level-id
                                               default-session-mode-id
                                               default-config-options
                                               session-meta
@@ -852,6 +854,7 @@ Returns an alist with all specified values."
     (:needs-authentication . ,needs-authentication)
     (:authenticate-request-maker . ,authenticate-request-maker) ;; function
     (:default-model-id . ,default-model-id)                     ;; function
+    (:default-thought-level-id . ,default-thought-level-id)                     ;; function
     (:default-session-mode-id . ,default-session-mode-id)       ;; function
     (:default-config-options . ,default-config-options)         ;; function
     (:session-meta . ,session-meta)
@@ -2924,6 +2927,8 @@ Flow:
                               (agent-shell--handle :command command :shell-buffer shell-buffer))))
           ;; Initialization complete
           (t
+           (when-let* ((thought-level-id (funcall (map-nested-elt (agent-shell--state) '(:agent-config :default-thought-level-id)))))
+             (set-session-thought-level thought-level-id))
            (unless (map-elt (agent-shell--state) :init-finished)
              ;; TODO: Use `map-put!' after 2026-12-07.
              ;; `setf' inserts the key into state made before it existed.

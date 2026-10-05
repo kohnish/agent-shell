@@ -143,6 +143,12 @@ rather than when this variable is set.  See
                                (function :tag "Value function"))))
   :group 'agent-shell)
 
+(defcustom agent-shell-devin-default-thought-level
+  nil
+  "Default thought level id"
+  :type '(repeat string)
+  :group 'agent-shell)
+
 (defun agent-shell-devin-make-agent-config ()
   "Create a Devin agent configuration.
 
@@ -156,6 +162,7 @@ Returns an agent configuration alist using `agent-shell-make-agent-config'."
    :icon-name "devin.png"
    :welcome-function #'agent-shell-devin--welcome-message
    :default-config-options (lambda () agent-shell-devin-default-config-options)
+   :default-thought-level-id (lambda () agent-shell-devin-default-thought-level)
    :needs-authentication (and (map-elt agent-shell-devin-authentication :login) t)
    :authenticate-request-maker (lambda ()
                                  (acp-make-authenticate-request :method-id "devin-browser"))
