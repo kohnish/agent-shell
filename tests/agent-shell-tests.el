@@ -11054,6 +11054,36 @@ project, in which case it starts in that project's root."
       (delete-directory shell-dir t)
       (delete-directory project-dir t))))
 
+(ert-deftest agent-shell--start-from-shell-with-bound-cwd-test ()
+  "Test that a bound `default-directory' wins over the shell's directory.
+
+Callers like `agent-shell-new-temp-shell' (and user commands) start a
+shell by let-binding `default-directory'; from within a shell buffer
+that binding must be honored rather than replaced by the shell's own
+directory."
+  (let* ((shell-dir (file-name-as-directory (make-temp-file "shell-" t)))
+         (bound-dir (file-name-as-directory (make-temp-file "bound-" t)))
+         (shell (agent-shell-tests--make-started-shell "started-shell" shell-dir))
+         (config (agent-shell-make-agent-config
+                  :buffer-name "Fake"
+                  :shell-prompt "Fake> "
+                  :shell-prompt-regexp "Fake> ")))
+    (unwind-protect
+        (cl-letf (((symbol-function 'shell-maker-start-v2)
+                   (lambda (&rest _)
+                     (throw 'agent-shell-tests--started default-directory))))
+          (with-current-buffer shell
+            (should (equal (catch 'agent-shell-tests--started
+                             (agent-shell--start :config config))
+                           shell-dir))
+            (let ((default-directory bound-dir))
+              (should (equal (catch 'agent-shell-tests--started
+                               (agent-shell--start :config config))
+                             bound-dir)))))
+      (kill-buffer shell)
+      (delete-directory shell-dir t)
+      (delete-directory bound-dir t))))
+
 (ert-deftest agent-shell--shell-buffer-from-shell-in-switched-project-test ()
   "Test that a shell looked up from a shell is in a switched-to project.
 

@@ -1440,6 +1440,12 @@ OUTGOING-REQUEST-DECORATOR (passed through to `acp-make-client')."
 (defvar-local agent-shell--state
     (agent-shell--make-state))
 
+(defvar-local agent-shell--cwd nil
+  "The directory this shell started in.
+
+Set by `agent-shell--start'.  `agent-shell-cwd' prefers it over
+`default-directory', which other packages can change.")
+
 (defvar-local agent-shell--transcript-file nil
   "Path to the shell's transcript file.")
 
@@ -1756,7 +1762,8 @@ Works from both shell and viewport buffers."
                      'new))
          (config (map-elt (buffer-local-value 'agent-shell--state shell-buffer)
                           :agent-config))
-         (shell-dir (buffer-local-value 'default-directory shell-buffer))
+         (shell-dir (or (buffer-local-value 'agent-shell--cwd shell-buffer)
+                        (buffer-local-value 'default-directory shell-buffer)))
          (pending-directory-cleanup
           (buffer-local-value 'agent-shell--pending-directory-cleanup shell-buffer))
          ;; Remember where the shell is currently displayed
@@ -5397,12 +5404,13 @@ variable (see makunbound)"))
                                           ;; the shell it was chosen from.
                                           (if project-current-directory-override
                                               (agent-shell--new-shell-cwd)
-                                            (agent-shell-cwd)))))
+                                            (agent-shell--start-cwd)))))
                               ;; `shell-maker-start-v2' would otherwise quietly
                               ;; fall back to "~/" and use that value forever.
                               (unless (file-directory-p cwd)
                                 (error "Not an existing directory: %s" cwd))
                               cwd))
+         (shell-cwd default-directory)
          (shell-buffer
           ;; Suppress mode hook during shell-maker-start since
           ;; agent-shell state isn't ready yet.
@@ -5427,8 +5435,11 @@ variable (see makunbound)"))
     ;; Better to check on shell creation and bail early (leaving no
     ;; shell behind).
     (with-current-buffer shell-buffer
+      (setq default-directory shell-cwd)
+      (setq-local agent-shell--cwd shell-cwd)
       ;; Apply dir-local variables in agent-shell buffer
       (hack-dir-local-variables-non-file-buffer)
+      (setq default-directory shell-cwd)
       ;; Set minimal buffer-local state initialization so `agent-shell-get-config' is available.
       (setq-local agent-shell--state (agent-shell--make-state :agent-config config))
       (unless (and (map-elt config :client-maker)
