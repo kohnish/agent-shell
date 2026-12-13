@@ -4885,30 +4885,20 @@ buffer."
   (condition-case err
       (let* ((path (agent-shell--resolve-path (map-nested-elt acp-request '(params path))))
              (content (map-nested-elt acp-request '(params content)))
-             (dir (file-name-directory path))
-             (buffer (or (find-buffer-visiting path)
-                         ;; Prevent auto-insert-mode
-                         ;; See issue #170
-                         (let ((auto-insert nil))
-                           (find-file-noselect path)))))
+             (dir (file-name-directory path)))
         (when (and dir (not (file-exists-p dir)))
           (make-directory dir t))
-        (with-temp-buffer
-          (insert content)
-          (let ((content-buffer (current-buffer))
-                (inhibit-read-only t))
-            (with-current-buffer buffer
-              (save-restriction
-                (widen)
-                ;; Set a time-out to prevent locking up on large files
-                ;; https://github.com/xenodium/agent-shell/issues/168
-                (agent-shell--call-with-inhibited-minor-modes
-                 agent-shell-write-inhibit-minor-modes
-                 (lambda ()
-                   (agent-shell--replace-file-buffer-contents
-                    :replacement-buffer content-buffer
-                    :max-secs 1.0)))
-                (basic-save-buffer)))))
+        ;; Write straight to disk instead of round-tripping through a
+        ;; buffer visit: find-file/buffer-save runs file hooks
+        ;; (compile-angel, formatters, ...) that can reject or stall on
+        ;; agent edits, and a killed agent leaves a stuck save prompt.
+        (with-temp-file path
+          (insert content))
+        ;; Keep an already-open, unmodified visiting buffer in sync.
+        (when-let ((buffer (find-buffer-visiting path)))
+          (with-current-buffer buffer
+            (when (not (buffer-modified-p))
+              (ignore-errors (revert-buffer t t)))))
         (agent-shell--emit-event
          :event 'file-write
          :data (list (cons :path path)
